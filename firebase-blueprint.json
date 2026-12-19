@@ -1,0 +1,166 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated EcoTrack user or administrator profile including vehicle link and EcoCoins wallet.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "Full display name." },
+        "email": { "type": "string", "format": "email", "description": "Authenticated Google account email." },
+        "phone": { "type": "string", "description": "Contact phone number." },
+        "role": { "type": "string", "enum": ["user", "admin"], "description": "RBAC role verified by backend admin registry." },
+        "status": { "type": "string", "enum": ["active", "suspended"], "description": "Account lifecycle status." },
+        "vehicleRegNo": { "type": "string", "description": "Primary registered vehicle number e.g. TG 16 ET 9208." },
+        "coins": { "type": "integer", "description": "Gold EcoCoins balance earned from meeting daily emission limits." },
+        "dailyLimitCo2": { "type": "number", "description": "Daily CO2 emission limit in g/km." },
+        "alertsEnabled": { "type": "boolean", "description": "Whether pollution threshold alerts are enabled." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Update server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "email", "phone", "role", "status", "coins", "dailyLimitCo2", "alertsEnabled", "createdAt", "updatedAt"]
+    },
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Trusted administrator UID allowlist managed strictly by admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Administrator UID." },
+        "email": { "type": "string", "format": "email", "description": "Administrator email." },
+        "grantedAt": { "type": "string", "format": "date-time", "description": "Grant server timestamp." }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Registered vehicle tracked by EcoTrack with fuel type and embedded monitoring device metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Owner Firebase UID." },
+        "ownerName": { "type": "string", "description": "Owner display name." },
+        "regNumber": { "type": "string", "description": "State registration number e.g. TG 16 ET 9208." },
+        "manufacturer": { "type": "string", "description": "Vehicle manufacturer e.g. Tata Motors, Hyundai." },
+        "model": { "type": "string", "description": "Vehicle model name." },
+        "fuelType": { "type": "string", "enum": ["EV", "Petrol", "Diesel", "Gas"], "description": "Propulsion/fuel category." },
+        "manufacturingYear": { "type": "integer", "description": "4-digit manufacturing year." },
+        "deviceId": { "type": "string", "description": "Embedded exhaust monitoring device identifier." },
+        "deviceVerified": { "type": "boolean", "description": "Whether device handshake verification succeeded." },
+        "deviceStatus": { "type": "string", "enum": ["online", "warning", "offline"], "description": "Monitoring device connectivity status." },
+        "lat": { "type": "number", "description": "Latitude coordinate." },
+        "lng": { "type": "number", "description": "Longitude coordinate." },
+        "lastCo2": { "type": "number", "description": "Latest CO2 reading in g/km." },
+        "lastStatus": { "type": "string", "enum": ["normal", "warning", "critical"], "description": "Latest emission health classification." },
+        "simulatedData": { "type": "boolean", "description": "True when reading/GPS comes from simulated OBD-II demo mode." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Update server timestamp." }
+      },
+      "required": ["ownerId", "ownerName", "regNumber", "manufacturer", "model", "fuelType", "manufacturingYear", "deviceId", "deviceVerified", "deviceStatus", "lat", "lng", "lastCo2", "lastStatus", "simulatedData", "createdAt", "updatedAt"]
+    },
+    "EmissionReading": {
+      "title": "EmissionReading",
+      "description": "Vehicle pollution measurement sample covering CO, CO2, NOx, HC, and PM2.5.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase UID." },
+        "vehicleId": { "type": "string", "description": "Vehicle document ID." },
+        "regNumber": { "type": "string", "description": "Vehicle registration number." },
+        "fuelType": { "type": "string", "enum": ["EV", "Petrol", "Diesel", "Gas"] },
+        "co": { "type": "number", "description": "Carbon monoxide in ppm." },
+        "co2": { "type": "number", "description": "Carbon dioxide in g/km." },
+        "nox": { "type": "number", "description": "Nitrogen oxides in ppm." },
+        "hc": { "type": "number", "description": "Hydrocarbons in ppm." },
+        "pm25": { "type": "number", "description": "Particulate matter PM2.5 in ug/m3." },
+        "dailyLimit": { "type": "number", "description": "Daily CO2 threshold at time of reading." },
+        "status": { "type": "string", "enum": ["normal", "warning", "critical"] },
+        "periodTag": { "type": "string", "enum": ["day", "week", "month"] },
+        "label": { "type": "string", "description": "Display bucket label e.g. 09:00, Mon, Wk 1." },
+        "simulatedData": { "type": "boolean", "description": "True when reading was generated in simulation mode." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp." }
+      },
+      "required": ["userId", "vehicleId", "regNumber", "fuelType", "co", "co2", "nox", "hc", "pm25", "dailyLimit", "status", "periodTag", "label", "simulatedData", "createdAt"]
+    },
+    "PollutionAlert": {
+      "title": "PollutionAlert",
+      "description": "Warning or critical pollution threshold violation alert.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase UID." },
+        "vehicleId": { "type": "string", "description": "Vehicle document ID." },
+        "regNumber": { "type": "string", "description": "Vehicle registration number." },
+        "pollutant": { "type": "string", "description": "Pollutant name e.g. CO2, CO, NOx, PM2.5." },
+        "measuredValue": { "type": "number" },
+        "thresholdValue": { "type": "number" },
+        "severity": { "type": "string", "enum": ["warning", "critical"] },
+        "message": { "type": "string" },
+        "resolved": { "type": "boolean" },
+        "simulatedData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "vehicleId", "regNumber", "pollutant", "measuredValue", "thresholdValue", "severity", "message", "resolved", "simulatedData", "createdAt", "updatedAt"]
+    },
+    "CoinTransaction": {
+      "title": "CoinTransaction",
+      "description": "Gold EcoCoins ledger entry for rewards, penalties, and cashout conversions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["reward", "penalty", "cashout"] },
+        "amount": { "type": "integer", "description": "Positive integer coin quantity." },
+        "cashValueInr": { "type": "number", "description": "Converted cash amount in INR." },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amount", "cashValueInr", "reason", "createdAt"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Global administrator pollution threshold and sensor configuration.",
+      "type": "object",
+      "properties": {
+        "co2Limit": { "type": "number" },
+        "coLimit": { "type": "number" },
+        "noxLimit": { "type": "number" },
+        "hcLimit": { "type": "number" },
+        "pm25Limit": { "type": "number" },
+        "pollingIntervalSec": { "type": "integer" },
+        "strictHandshake": { "type": "boolean" },
+        "criticalNotifications": { "type": "boolean" },
+        "dailyDigest": { "type": "boolean" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["co2Limit", "coLimit", "noxLimit", "hcLimit", "pm25Limit", "pollingIntervalSec", "strictHandshake", "criticalNotifications", "dailyDigest", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User and admin profiles, PII restricted to owner or admin."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Trusted administrator UID allowlist."
+    },
+    "/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/Vehicle" },
+      "description": "Registered fleet and user vehicles with device metadata."
+    },
+    "/emission_readings/{readingId}": {
+      "schema": { "$ref": "#/entities/EmissionReading" },
+      "description": "Logged vehicle gas emission readings."
+    },
+    "/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/PollutionAlert" },
+      "description": "Threshold violation warning and critical alerts."
+    },
+    "/coin_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/CoinTransaction" },
+      "description": "EcoCoins rewards, penalties, and cashout history."
+    },
+    "/system_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SystemSettings" },
+      "description": "Global emission limits and monitoring settings."
+    }
+  }
+}

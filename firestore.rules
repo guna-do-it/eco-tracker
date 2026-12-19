@@ -1,0 +1,254 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Security Primitives
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'kolasanigunasai@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Helpers (Anti-Update-Gap Blueprints)
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.phone is string && data.phone.size() <= 24 &&
+             data.role in ['user', 'admin'] &&
+             data.status in ['active', 'suspended'] &&
+             (!('vehicleRegNo' in data) || (data.vehicleRegNo is string && data.vehicleRegNo.size() <= 24)) &&
+             data.coins is int && data.coins >= 0 && data.coins <= 1000000 &&
+             data.dailyLimitCo2 is number && data.dailyLimitCo2 >= 0 && data.dailyLimitCo2 <= 2000 &&
+             data.alertsEnabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminRegistry(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.grantedAt is timestamp && data.grantedAt <= request.time;
+    }
+
+    function isValidVehicle(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.regNumber is string && data.regNumber.size() >= 4 && data.regNumber.size() <= 24 &&
+             data.manufacturer is string && data.manufacturer.size() >= 1 && data.manufacturer.size() <= 60 &&
+             data.model is string && data.model.size() >= 1 && data.model.size() <= 60 &&
+             data.fuelType in ['EV', 'Petrol', 'Diesel', 'Gas'] &&
+             data.manufacturingYear is int && data.manufacturingYear >= 1980 && data.manufacturingYear <= 2035 &&
+             data.deviceId is string && data.deviceId.size() <= 40 &&
+             data.deviceVerified is bool &&
+             data.deviceStatus in ['online', 'warning', 'offline'] &&
+             data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+             data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+             data.lastCo2 is number && data.lastCo2 >= 0 && data.lastCo2 <= 5000 &&
+             data.lastStatus in ['normal', 'warning', 'critical'] &&
+             data.simulatedData is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEmissionReading(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.vehicleId is string && data.vehicleId.size() >= 1 && data.vehicleId.size() <= 128 &&
+             data.regNumber is string && data.regNumber.size() >= 4 && data.regNumber.size() <= 24 &&
+             data.fuelType in ['EV', 'Petrol', 'Diesel', 'Gas'] &&
+             data.co is number && data.co >= 0 && data.co <= 500 &&
+             data.co2 is number && data.co2 >= 0 && data.co2 <= 5000 &&
+             data.nox is number && data.nox >= 0 && data.nox <= 500 &&
+             data.hc is number && data.hc >= 0 && data.hc <= 500 &&
+             data.pm25 is number && data.pm25 >= 0 && data.pm25 <= 1000 &&
+             data.dailyLimit is number && data.dailyLimit >= 0 && data.dailyLimit <= 2000 &&
+             data.status in ['normal', 'warning', 'critical'] &&
+             data.periodTag in ['day', 'week', 'month'] &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 24 &&
+             data.simulatedData is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAlert(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.vehicleId is string && data.vehicleId.size() >= 1 && data.vehicleId.size() <= 128 &&
+             data.regNumber is string && data.regNumber.size() >= 4 && data.regNumber.size() <= 24 &&
+             data.pollutant is string && data.pollutant.size() >= 1 && data.pollutant.size() <= 20 &&
+             data.measuredValue is number && data.measuredValue >= 0 && data.measuredValue <= 10000 &&
+             data.thresholdValue is number && data.thresholdValue >= 0 && data.thresholdValue <= 10000 &&
+             data.severity in ['warning', 'critical'] &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 240 &&
+             data.resolved is bool &&
+             data.simulatedData is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCoinTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.type in ['reward', 'penalty', 'cashout'] &&
+             data.amount is int && data.amount >= 0 && data.amount <= 100000 &&
+             data.cashValueInr is number && data.cashValueInr >= 0 && data.cashValueInr <= 100000 &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 160 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSystemSettings(data) {
+      return data.co2Limit is number && data.co2Limit >= 10 && data.co2Limit <= 1000 &&
+             data.coLimit is number && data.coLimit >= 0.5 && data.coLimit <= 200 &&
+             data.noxLimit is number && data.noxLimit >= 0.5 && data.noxLimit <= 200 &&
+             data.hcLimit is number && data.hcLimit >= 1 && data.hcLimit <= 500 &&
+             data.pm25Limit is number && data.pm25Limit >= 5 && data.pm25Limit <= 500 &&
+             data.pollingIntervalSec is int && data.pollingIntervalSec >= 1 && data.pollingIntervalSec <= 3600 &&
+             data.strictHandshake is bool &&
+             data.criticalNotifications is bool &&
+             data.dailyDigest is bool &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 4. Collection Rules
+
+    // /users/{userId} — PII protected; role escalation blocked
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'phone', 'role', 'status', 'coins', 'dailyLimitCo2', 'alertsEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'role', 'status', 'vehicleRegNo', 'coins', 'dailyLimitCo2', 'alertsEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().userId == userId &&
+                       (
+                         isAdmin() ||
+                         (isOwner(userId) && incoming().role == 'user' && incoming().status == 'active' && incoming().coins <= 500)
+                       );
+
+      allow update: if isSignedIn() && isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (isOwner(userId) &&
+                          incoming().role == existing().role &&
+                          incoming().status == existing().status &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'vehicleRegNo', 'coins', 'dailyLimitCo2', 'alertsEnabled', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // /admins/{adminUid} — trusted RBAC registry
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(adminUid) &&
+                               isValidAdminRegistry(incoming()) &&
+                               incoming().keys().hasAll(['uid', 'email', 'grantedAt']) &&
+                               incoming().keys().hasOnly(['uid', 'email', 'grantedAt']);
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    // /vehicles/{vehicleId}
+    match /vehicles/{vehicleId} {
+      allow get: if isSignedIn() && isValidId(vehicleId) && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(vehicleId) &&
+                       isValidVehicle(incoming()) &&
+                       incoming().keys().hasAll(['ownerId', 'ownerName', 'regNumber', 'manufacturer', 'model', 'fuelType', 'manufacturingYear', 'deviceId', 'deviceVerified', 'deviceStatus', 'lat', 'lng', 'lastCo2', 'lastStatus', 'simulatedData', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'ownerName', 'regNumber', 'manufacturer', 'model', 'fuelType', 'manufacturingYear', 'deviceId', 'deviceVerified', 'deviceStatus', 'lat', 'lng', 'lastCo2', 'lastStatus', 'simulatedData', 'createdAt', 'updatedAt']) &&
+                       (isAdmin() || incoming().ownerId == request.auth.uid);
+
+      allow update: if isSignedIn() && isValidId(vehicleId) &&
+                       isValidVehicle(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (existing().ownerId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['ownerName', 'regNumber', 'manufacturer', 'model', 'fuelType', 'manufacturingYear', 'deviceId', 'deviceVerified', 'deviceStatus', 'lat', 'lng', 'lastCo2', 'lastStatus', 'simulatedData', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(vehicleId) && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // /emission_readings/{readingId}
+    match /emission_readings/{readingId} {
+      allow get: if isSignedIn() && isValidId(readingId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(readingId) &&
+                       isValidEmissionReading(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'vehicleId', 'regNumber', 'fuelType', 'co', 'co2', 'nox', 'hc', 'pm25', 'dailyLimit', 'status', 'periodTag', 'label', 'simulatedData', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'vehicleId', 'regNumber', 'fuelType', 'co', 'co2', 'nox', 'hc', 'pm25', 'dailyLimit', 'status', 'periodTag', 'label', 'simulatedData', 'createdAt']) &&
+                       (isAdmin() || incoming().userId == request.auth.uid);
+
+      allow update, delete: if isAdmin() && isValidId(readingId);
+    }
+
+    // /alerts/{alertId}
+    match /alerts/{alertId} {
+      allow get: if isSignedIn() && isValidId(alertId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(alertId) &&
+                       isValidAlert(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'vehicleId', 'regNumber', 'pollutant', 'measuredValue', 'thresholdValue', 'severity', 'message', 'resolved', 'simulatedData', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'vehicleId', 'regNumber', 'pollutant', 'measuredValue', 'thresholdValue', 'severity', 'message', 'resolved', 'simulatedData', 'createdAt', 'updatedAt']) &&
+                       (isAdmin() || incoming().userId == request.auth.uid);
+
+      allow update: if isSignedIn() && isValidId(alertId) &&
+                       isValidAlert(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (existing().userId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(alertId);
+    }
+
+    // /coin_transactions/{txId}
+    match /coin_transactions/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(txId) &&
+                       isValidCoinTransaction(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'type', 'amount', 'cashValueInr', 'reason', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'type', 'amount', 'cashValueInr', 'reason', 'createdAt']) &&
+                       (isAdmin() || incoming().userId == request.auth.uid);
+
+      allow update, delete: if isAdmin() && isValidId(txId);
+    }
+
+    // /system_settings/{settingId}
+    match /system_settings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(settingId) &&
+                               isValidSystemSettings(incoming()) &&
+                               incoming().keys().hasAll(['co2Limit', 'coLimit', 'noxLimit', 'hcLimit', 'pm25Limit', 'pollingIntervalSec', 'strictHandshake', 'criticalNotifications', 'dailyDigest', 'updatedBy', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['co2Limit', 'coLimit', 'noxLimit', 'hcLimit', 'pm25Limit', 'pollingIntervalSec', 'strictHandshake', 'criticalNotifications', 'dailyDigest', 'updatedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+  }
+}

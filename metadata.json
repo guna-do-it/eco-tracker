@@ -1,0 +1,6 @@
+{
+  "name": "EcoTrack",
+  "description": "Vehicle Pollution Monitoring System with user emission tracking, daily challenge rewards, device verification, and an exclusive administrator analytics dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
